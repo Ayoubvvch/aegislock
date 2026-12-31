@@ -1,0 +1,18 @@
+name: Feature Request / Service Bundle
+description: Suggest a new feature, smart website bundle, translation, or hardening improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature or Bundle Summary
+      placeholder: Describe the feature, hardening check, or website bundle (including any required CDN/API domains).
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why This Helps
+      placeholder: What problem does this solve for deep-focus / study workflows?
+    validations:
+      required: true

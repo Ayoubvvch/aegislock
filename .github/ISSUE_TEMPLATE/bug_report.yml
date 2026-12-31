@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a crash, policy glitch, or unexpected behavior in AegisLock
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: AegisLock Version
+      placeholder: e.g. v1.0.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows Version & Build
+      placeholder: e.g. Windows 11 23H2 (x64)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Install AegisLock-1.0.0-win-x64.msi
+        2. Activate profile ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Output / Logs
+      description: Output of `aegislock-cli.exe status` or sanitized logs from `C:\ProgramData\AegisLock\`.
+      render: text
