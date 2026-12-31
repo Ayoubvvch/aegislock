@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>AegisLock.Cli</RootNamespace>
+    <AssemblyName>aegislock-cli</AssemblyName>
+    <ApplicationIcon>..\..\assets\aegislock.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AegisLock.Core\AegisLock.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#090D16"/>
+      <stop offset="100%" stop-color="#04070D"/>
+    </linearGradient>
+    <linearGradient id="shieldStroke" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="lockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded obsidian squircle -->
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bgGrad)" stroke="#1E293B" stroke-width="3"/>
+
+  <!-- Subtle outer glow ring -->
+  <path d="M128 38 L198 66 V126 C198 172 167 204 128 220 C89 204 58 172 58 126 V66 Z"
+        fill="url(#coreGrad)" stroke="url(#shieldStroke)" stroke-width="9" stroke-linejoin="round" filter="url(#glow)"/>
+
+  <!-- Inner precision facet line -->
+  <path d="M128 54 L183 76 V125 C183 162 158 188 128 202 C98 188 73 162 73 125 V76 Z"
+        fill="none" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Modern padlock emblem -->
+  <path d="M107 118 V103 C107 91.4 116.4 82 128 82 C139.6 82 149 91.4 149 103 V118"
+        fill="none" stroke="url(#lockGrad)" stroke-width="11" stroke-linecap="round"/>
+  <rect x="93" y="114" width="70" height="54" rx="14" fill="url(#lockGrad)"/>
+
+  <!-- Keyhole -->
+  <circle cx="128" cy="136" r="7.5" fill="#090D16"/>
+  <path d="M124 139 L132 139 L134.5 154 L121.5 154 Z" fill="#090D16"/>
+
+  <!-- Subtle status dot -->
+  <circle cx="128" cy="202" r="4" fill="#10B981" filter="url(#glow)"/>
+</svg>

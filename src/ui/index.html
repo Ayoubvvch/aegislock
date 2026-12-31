@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisLock — Unbreakable Focus Engine</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="url(#logoStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <defs>
+              <linearGradient id="logoStroke" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38BDF8"/>
+                <stop offset="100%" stop-color="#10B981"/>
+              </linearGradient>
+            </defs>
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <rect x="9" y="10" width="6" height="5" rx="1.2"/>
+            <path d="M10.2 10V8.8a1.8 1.8 0 0 1 3.6 0V10"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AegisLock</h1>
+          <span data-i18n="tagline">SYSTEM Focus Engine</span>
+        </div>
+      </div>
+
+      <div class="service-pill" id="servicePill">
+        <span class="pulse-dot"></span>
+        <span id="servicePillText">SYSTEM Service Active</span>
+      </div>
+
+      <nav class="nav" id="navMenu">
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-i18n="nav_dashboard">Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="profiles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span data-i18n="nav_profiles">Profiles</span>
+        </button>
+        <button class="nav-item" data-view="websites">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span data-i18n="nav_websites">Websites & Bundles</span>
+        </button>
+        <button class="nav-item" data-view="apps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+          <span data-i18n="nav_apps">Applications</span>
+        </button>
+        <button class="nav-item" data-view="protection">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span data-i18n="nav_protection">Hardening & Unlock</span>
+        </button>
+        <button class="nav-item" data-view="schedules">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+          <span data-i18n="nav_schedules">Schedules</span>
+        </button>
+        <button class="nav-item" data-view="activity">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span data-i18n="nav_activity">Audit Log</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span data-i18n="nav_settings">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="lang-switch">
+          <button class="lang-btn active" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="ar">عربي</button>
+        </div>
+        <div class="ver-tag" id="verTag">v1.0.0 • win-x64</div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h2 id="viewTitle">Dashboard</h2>
+          <p id="viewSubtitle">Zero-bypass Windows Service focus engine with multi-browser HKLM lockdown.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary btn-sm" id="btnRefresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span data-i18n="refresh">Sync</span>
+          </button>
+          <button class="btn btn-primary btn-sm" id="btnTopLock">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span id="btnTopLockText">Lock In</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="locked-banner" id="lockedBanner">
+        <span data-i18n="locked_banner">🛡️ Lock Active — Configuration changes, uninstall, Task Manager, Regedit, and non-whitelisted apps are blocked by SYSTEM service.</span>
+        <button class="btn btn-danger btn-sm" id="btnBannerUnlock" data-i18n="unlock_btn">Unlock</button>
+      </div>
+
+      <div class="content">
+        <!-- DASHBOARD -->
+        <section class="view active" id="view-dashboard">
+          <div class="dashboard-hero">
+            <div class="card shield-card" id="shieldCard">
+              <div class="ring-wrap">
+                <svg class="ring-svg" viewBox="0 0 150 150">
+                  <defs>
+                    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#38BDF8"/>
+                      <stop offset="55%" stop-color="#818CF8"/>
+                      <stop offset="100%" stop-color="#10B981"/>
+                    </linearGradient>
+                  </defs>
+                  <circle class="ring-bg" cx="75" cy="75" r="65"/>
+                  <circle class="ring-progress" id="ringProgress" cx="75" cy="75" r="65"/>
+                </svg>
+                <div class="ring-center">
+                  <span class="ring-status" id="ringStatus">READY</span>
+                  <span class="ring-time" id="ringTime">90:00</span>
+                  <span class="ring-sub" id="ringSub">Selected duration</span>
+                </div>
+              </div>
+              <div class="hero-controls">
+                <div class="hero-meta">
+                  <span class="chip" id="heroProfileChip">Profile: Study + AI + YouTube</span>
+                  <span class="chip muted" id="heroUnlockChip">Unlock: Limits Challenge</span>
+                </div>
+                <div class="hero-title" id="heroHeadline">Ready to enter Deep Focus</div>
+                <div class="preset-row" id="durationPresets">
+                  <button class="pill-btn" data-min="25">25m</button>
+                  <button class="pill-btn" data-min="50">50m</button>
+                  <button class="pill-btn active" data-min="90">90m</button>
+                  <button class="pill-btn" data-min="120">2h</button>
+                  <button class="pill-btn" data-min="240">4h</button>
+                  <button class="pill-btn" data-min="0" data-i18n="indefinite">Open</button>
+                </div>
+                <div class="hero-action-row">
+                  <button class="btn btn-primary" id="btnEngage">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <span id="btnEngageText">Engage Focus Shield</span>
+                  </button>
+                  <button class="btn btn-secondary" id="btnOpenUnlock" style="display:none;" data-i18n="unlock_btn">Unlock</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label"><span data-i18n="kpi_focus">Focus Today</span><span>⏱</span></div>
+                <div class="kpi-value" id="kpiFocus">3h 40m</div>
+                <div class="kpi-foot" id="kpiFocusFoot">+45m vs yesterday</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label"><span data-i18n="kpi_streak">Streak</span><span>🔥</span></div>
+                <div class="kpi-value" id="kpiStreak">12d</div>
+                <div class="kpi-foot" data-i18n="kpi_streak_sub">Consecutive days</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label"><span data-i18n="kpi_blocked">Blocked Today</span><span>🛡</span></div>
+                <div class="kpi-value" id="kpiBlocked">27</div>
+                <div class="kpi-foot" style="color:#7dd3fc" data-i18n="kpi_blocked_sub">Distractions stopped</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label"><span data-i18n="kpi_domains">Allowed Domains</span><span>🌐</span></div>
+                <div class="kpi-value" id="kpiDomains">30</div>
+                <div class="kpi-foot" style="color:#a5b4fc" id="kpiBrowsersFoot">Chrome • Edge • Brave</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-lower">
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="chart_title">7-Day Focus History</h3>
+                <span data-i18n="chart_sub">Minutes per day</span>
+              </div>
+              <div class="chart-wrap" id="focusChart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="bundles_quick">Quick Service Bundles</h3>
+                <span data-i18n="bundles_sub">Includes hidden CDN & API hosts</span>
+              </div>
+              <div class="bundle-grid" id="quickBundles"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROFILES -->
+        <section class="view" id="view-profiles">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <h3 data-i18n="create_profile">Create Focus Profile</h3>
+              <span data-i18n="profiles_hint">Switch between strict exam presets and study presets</span>
+            </div>
+            <div class="input-row" style="margin-bottom:0;">
+              <input class="input" id="newProfileName" placeholder="e.g. Math Marathon (No YouTube)" />
+              <select class="select" id="newProfileBase" style="max-width:210px;">
+                <option value="empty">Empty template</option>
+                <option value="copy">Duplicate active profile</option>
+              </select>
+              <button class="btn btn-primary" id="btnAddProfile" data-i18n="add">Add Profile</button>
+            </div>
+          </div>
+          <div class="three-col" id="profilesGrid"></div>
+        </section>
+
+        <!-- WEBSITES -->
+        <section class="view" id="view-websites">
+          <div class="two-col" style="margin-bottom:16px;">
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="custom_domains">Allowed Websites</h3>
+                <span id="customDomainCount">0 entries</span>
+              </div>
+              <div class="input-row">
+                <input class="input mono" id="newDomainInput" placeholder="e.g. ayoub314.vercel.app or khanacademy.org" />
+                <button class="btn btn-primary" id="btnAddDomain" data-i18n="add">Add</button>
+              </div>
+              <div class="item-list" id="domainsList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="smart_bundles">Smart Service Bundles</h3>
+                <span data-i18n="bundles_sub">Full streaming/auth CDN sets</span>
+              </div>
+              <div class="item-list" id="bundlesDetailList"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 data-i18n="browsers_title">Protected Browsers (HKLM Engine-Level Policies)</h3>
+              <span data-i18n="browsers_sub">Applies to all profiles, Incognito & Guest windows</span>
+            </div>
+            <div class="three-col" id="browserToggles"></div>
+          </div>
+        </section>
+
+        <!-- APPLICATIONS -->
+        <section class="view" id="view-apps">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="allowed_apps">Allowed Applications (Exact EXE Paths)</h3>
+                <span data-i18n="allowed_apps_sub">Everything else in Session 1 is closed</span>
+              </div>
+              <div class="input-row">
+                <input class="input mono" id="newAppInput" placeholder="C:\Path\To\App.exe" />
+                <button class="btn btn-secondary" id="btnBrowseApp" data-i18n="browse">Browse</button>
+                <button class="btn btn-primary" id="btnAddApp" data-i18n="add">Add</button>
+              </div>
+              <div class="item-list" id="allowedAppsList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="hard_block_title">Hard-Blocked Processes (Killed by SYSTEM)</h3>
+                <span data-i18n="hard_block_sub">Instant Session 1 termination</span>
+              </div>
+              <div class="domain-chips" id="hardBlockChips"></div>
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+                <div class="card-header" style="margin-bottom:8px;">
+                  <h3 data-i18n="prefix_title">Allowed Folder Prefixes</h3>
+                </div>
+                <div class="item-list" id="prefixList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROTECTION & UNLOCK -->
+        <section class="view" id="view-protection">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="hardening_title">Anti-Bypass Hardening</h3>
+                <span class="chip green">Cold Turkey++</span>
+              </div>
+              <div id="hardeningRows"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="unlock_title">Unlock Mechanism</h3>
+                <span data-i18n="unlock_sub">Stored as PBKDF2-HMAC-SHA256</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong data-i18n="unlock_mode_label">Active Unlock Mode</strong>
+                  <small data-i18n="unlock_mode_hint">Choose friction required to unlock before timer ends</small>
+                </div>
+                <select class="select" id="unlockModeSelect" style="max-width:200px;">
+                  <option value="limits">Math Limits Challenge</option>
+                  <option value="password">Password (PBKDF2)</option>
+                  <option value="typing">Typing Friction (60 chars)</option>
+                  <option value="timer">Frozen Timer (Unbreakable)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong data-i18n="cooldown_label">Exponential Cooldown</strong>
+                  <small data-i18n="cooldown_hint">Wrong attempts double lockout: 30s → 60s → 120s → 300s</small>
+                </div>
+                <label class="toggle"><input type="checkbox" id="chkExponentialCooldown" checked /><span class="toggle-slider"></span></label>
+              </div>
+              <div style="margin-top:16px;">
+                <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px;" data-i18n="set_password">Set / Change Master Password (optional)</label>
+                <div class="input-row">
+                  <input class="input" type="password" id="newPasswordInput" placeholder="New strong password (min 6 chars)" />
+                  <button class="btn btn-primary" id="btnSavePassword" data-i18n="save">Save</button>
+                </div>
+                <small style="color:var(--text-dim);font-size:11.5px;" id="passwordStateText">PBKDF2-HMAC-SHA256 (210,000 iterations) — no plaintext ever written to disk.</small>
+              </div>
+              <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
+                <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:8px;" data-i18n="sample_limit">Preview Math Limits Unlock Challenge</label>
+                <div class="challenge-box" id="limitPreviewBox">lim (x→0) [ (e^(2x) - 1 - 2x) / x² ] = ?</div>
+                <button class="btn btn-secondary btn-sm" id="btnNewSampleLimit" data-i18n="regenerate">Generate Another</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCHEDULES -->
+        <section class="view" id="view-schedules">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <h3 data-i18n="add_schedule">Add Recurring Focus Block</h3>
+              <span data-i18n="schedule_hint">SYSTEM service enforces schedules automatically even after reboot</span>
+            </div>
+            <div class="input-row" style="margin-bottom:0;flex-wrap:wrap;">
+              <input class="input" id="schedName" placeholder="e.g. Morning Math Block" style="min-width:180px;" />
+              <input class="input mono" id="schedStart" type="time" value="08:00" style="max-width:125px;" />
+              <input class="input mono" id="schedEnd" type="time" value="12:00" style="max-width:125px;" />
+              <select class="select" id="schedProfile" style="max-width:200px;"></select>
+              <button class="btn btn-primary" id="btnAddSchedule" data-i18n="add">Add</button>
+            </div>
+          </div>
+          <div class="item-list" id="schedulesList"></div>
+        </section>
+
+        <!-- AUDIT LOG -->
+        <section class="view" id="view-activity">
+          <div class="card">
+            <div class="card-header">
+              <h3 data-i18n="audit_title">Security & Enforcement Timeline</h3>
+              <button class="btn btn-secondary btn-sm" id="btnExportLogs" data-i18n="export_json">Export JSON</button>
+            </div>
+            <div class="item-list" id="logsList"></div>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="view" id="view-settings">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="health_title">System Health & Integrity</h3>
+                <span class="chip green" id="integrityChip">HMAC Verified</span>
+              </div>
+              <div class="health-grid" id="healthGrid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 data-i18n="updates_title">Updates & Data</h3>
+                <span class="font-mono" style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);">Ayoubvvch/aegislock</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong data-i18n="github_releases">GitHub Releases (MSI Updates)</strong>
+                  <small data-i18n="github_releases_sub">In-place MSI upgrade keeps your profiles & history</small>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btnCheckUpdates" data-i18n="check_updates">Check Updates</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong data-i18n="backup_config">Export / Import Config</strong>
+                  <small data-i18n="backup_config_sub">Backup profiles, bundles & schedules as JSON</small>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-secondary btn-sm" id="btnExportCfg" data-i18n="export">Export</button>
+                  <button class="btn btn-secondary btn-sm" id="btnImportCfg" data-i18n="import">Import</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong data-i18n="diag_title">Emergency Diagnostics</strong>
+                  <small data-i18n="diag_sub">Copy service state, policy status & paths</small>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btnOpenLogs" data-i18n="open_data_dir">Open Data Folder</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Unlock Modal -->
+  <div class="modal-backdrop" id="unlockModal">
+    <div class="modal">
+      <h3 id="unlockModalTitle">Unlock Focus Shield</h3>
+      <p id="unlockModalDesc">Complete the verification challenge below to disarm AegisLock.</p>
+      <div class="challenge-box" id="unlockChallengeBox"></div>
+      <div id="unlockInputWrap"></div>
+      <div id="unlockError" style="font-size:12px;color:#fda4af;margin-top:8px;min-height:18px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button class="btn btn-secondary" id="btnCancelUnlock" data-i18n="cancel">Cancel</button>
+        <button class="btn btn-danger" id="btnConfirmUnlock" data-i18n="verify_unlock">Verify & Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

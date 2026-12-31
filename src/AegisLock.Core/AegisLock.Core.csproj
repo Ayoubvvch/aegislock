@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>AegisLock.Core</RootNamespace>
+    <AssemblyName>AegisLock.Core</AssemblyName>
+  </PropertyGroup>
+</Project>
