@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
@@ -13,8 +14,23 @@ namespace AegisLock.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentVersion = "1.0.2";
+    private const string CurrentVersion = "1.0.3";
     private const string ReleasesApi = "https://api.github.com/repos/Ayoubvvch/aegislock/releases/latest";
+
+    private sealed class UpdateInfo
+    {
+        public string Tag { get; set; } = "";
+        public string Version { get; set; } = "";
+        public string HtmlUrl { get; set; } = "";
+        public string MsiUrl { get; set; } = "";
+        public string MsiName { get; set; } = "";
+        public string SumsUrl { get; set; } = "";
+        public long SizeBytes { get; set; }
+    }
+
+    private UpdateInfo? _availableUpdate;
+    private bool _autoUpdateChecked;
+    private bool _updateInstalling;
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
@@ -114,6 +130,7 @@ public partial class MainWindow : Window
             var root = JsonSerializer.Deserialize<Dictionary<string, object?>>(resp.JsonData, ConfigStore.JsonOpts) ?? new();
             root["sampleLimit"] = new { prompt = _sampleLimit.Prompt, answer = _sampleLimit.Answer };
             root["isPreview"] = false;
+            root["updateInfo"] = BuildUpdateDto();
             PostToJs("state", root);
 
             // Keep local mirror for config updates
@@ -169,10 +186,23 @@ public partial class MainWindow : Window
                 type = l.Type,
                 msg = l.Message
             }).ToList(),
-            sampleLimit = new { prompt = _sampleLimit.Prompt, answer = _sampleLimit.Answer }
+            sampleLimit = new { prompt = _sampleLimit.Prompt, answer = _sampleLimit.Answer },
+            updateInfo = BuildUpdateDto()
         };
         PostToJs("state", fallback);
     }
+
+    private object? BuildUpdateDto() => _availableUpdate is null
+        ? null
+        : new
+        {
+            tag = _availableUpdate.Tag,
+            version = _availableUpdate.Version,
+            htmlUrl = _availableUpdate.HtmlUrl,
+            hasMsi = !string.IsNullOrEmpty(_availableUpdate.MsiUrl),
+            sizeBytes = _availableUpdate.SizeBytes,
+            installing = _updateInstalling
+        };
 
     private async Task<bool> SaveConfigAsync(AegisConfig cfg)
     {
@@ -187,9 +217,14 @@ public partial class MainWindow : Window
             ConfigStore.SaveConfig(cfg);
             return true;
         }
+        catch (UnauthorizedAccessException)
+        {
+            SendToast("Service offline — start AegisLockService to save changes (data folder is SYSTEM-protected).");
+            return false;
+        }
         catch (Exception ex)
         {
-            SendToast($"Save failed (service offline / no admin rights): {ex.Message}");
+            SendToast($"Save failed: {ex.Message}");
             return false;
         }
     }
@@ -208,6 +243,11 @@ public partial class MainWindow : Window
             {
                 case "getState":
                     await PushStateAsync();
+                    if (!_autoUpdateChecked)
+                    {
+                        _autoUpdateChecked = true;
+                        _ = CheckUpdatesAsync(silent: true);
+                    }
                     break;
 
                 case "setLanguage":
@@ -472,7 +512,11 @@ public partial class MainWindow : Window
                 }
 
                 case "checkUpdates":
-                    await CheckUpdatesAsync();
+                    await CheckUpdatesAsync(silent: false);
+                    break;
+
+                case "installUpdate":
+                    await InstallUpdateAsync();
                     break;
 
                 case "exportConfig":
@@ -524,29 +568,155 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CheckUpdatesAsync()
+    private static bool IsNewerVersion(string remoteRaw, string currentRaw)
+    {
+        var remoteClean = remoteRaw.Trim().TrimStart('v', 'V').Split('-')[0];
+        var currentClean = currentRaw.Trim().TrimStart('v', 'V').Split('-')[0];
+        if (Version.TryParse(remoteClean, out var rv) && Version.TryParse(currentClean, out var cv))
+            return rv > cv;
+        return !string.IsNullOrEmpty(remoteClean) && !string.Equals(remoteClean, currentClean, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task CheckUpdatesAsync(bool silent)
     {
         try
         {
             var json = await Http.GetStringAsync(ReleasesApi);
             using var doc = JsonDocument.Parse(json);
-            var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-            var htmlUrl = doc.RootElement.GetProperty("html_url").GetString() ?? "";
+            var root = doc.RootElement;
+            var tag = root.TryGetProperty("tag_name", out var tn) ? (tn.GetString() ?? "") : "";
+            var htmlUrl = root.TryGetProperty("html_url", out var hu) ? (hu.GetString() ?? "") : "";
             var cleanTag = tag.TrimStart('v', 'V');
-            if (!string.IsNullOrEmpty(cleanTag) && cleanTag != CurrentVersion)
+
+            if (IsNewerVersion(cleanTag, CurrentVersion))
             {
-                SendToast($"Update available: {tag} (opening GitHub Releases)");
-                if (!string.IsNullOrEmpty(htmlUrl))
-                    Process.Start(new ProcessStartInfo(htmlUrl) { UseShellExecute = true });
+                string msiUrl = "", msiName = "", sumsUrl = "";
+                long msiSize = 0;
+                if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        var name = asset.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "";
+                        var dl = asset.TryGetProperty("browser_download_url", out var u) ? (u.GetString() ?? "") : "";
+                        var sz = asset.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
+                        if (name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(msiUrl))
+                        {
+                            msiUrl = dl;
+                            msiName = name;
+                            msiSize = sz;
+                        }
+                        else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
+                        {
+                            sumsUrl = dl;
+                        }
+                    }
+                }
+
+                _availableUpdate = new UpdateInfo
+                {
+                    Tag = string.IsNullOrWhiteSpace(tag) ? $"v{cleanTag}" : tag,
+                    Version = cleanTag,
+                    HtmlUrl = htmlUrl,
+                    MsiUrl = msiUrl,
+                    MsiName = msiName,
+                    SumsUrl = sumsUrl,
+                    SizeBytes = msiSize
+                };
+                Dispatcher.Invoke(() => PostToJs("updateAvailable", BuildUpdateDto()!));
+                if (!silent)
+                    Dispatcher.Invoke(() => SendToast($"Update available: {_availableUpdate.Tag} — click Update to install."));
             }
             else
             {
-                SendToast($"You are on the latest version (v{CurrentVersion}).");
+                _availableUpdate = null;
+                Dispatcher.Invoke(() => PostToJs("updateAvailable", new { }));
+                if (!silent)
+                    Dispatcher.Invoke(() => SendToast($"You are on the latest version (v{CurrentVersion})."));
             }
         }
         catch
         {
-            SendToast("Could not reach GitHub Releases (offline or private repo auth required).");
+            if (!silent)
+                Dispatcher.Invoke(() => SendToast("Could not reach GitHub Releases (offline or rate-limited)."));
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_updateInstalling) return;
+        if (_availableUpdate is null)
+        {
+            await CheckUpdatesAsync(silent: false);
+            if (_availableUpdate is null) return;
+        }
+
+        // Never launch installer while Focus Shield is active
+        var statusResp = await IpcClient.SendAsync("status", null, 1500);
+        if (statusResp is { Ok: true })
+        {
+            using var sdoc = JsonDocument.Parse(statusResp.JsonData);
+            if (sdoc.RootElement.TryGetProperty("active", out var act) && act.GetBoolean())
+            {
+                SendToast("Cannot install updates while Focus Shield is active.");
+                return;
+            }
+        }
+
+        if (string.IsNullOrEmpty(_availableUpdate.MsiUrl))
+        {
+            if (!string.IsNullOrEmpty(_availableUpdate.HtmlUrl))
+                Process.Start(new ProcessStartInfo(_availableUpdate.HtmlUrl) { UseShellExecute = true });
+            return;
+        }
+
+        _updateInstalling = true;
+        PostToJs("updateAvailable", BuildUpdateDto()!);
+        SendToast($"Downloading {_availableUpdate.MsiName}...");
+
+        string tempMsi = Path.Combine(Path.GetTempPath(), $"AegisLock-update-{_availableUpdate.Version}.msi");
+        try
+        {
+            using var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            dlClient.DefaultRequestHeaders.UserAgent.ParseAdd($"AegisLock/{CurrentVersion}");
+
+            var msiBytes = await dlClient.GetByteArrayAsync(_availableUpdate.MsiUrl);
+            if (!string.IsNullOrEmpty(_availableUpdate.SumsUrl))
+            {
+                var sumsText = await dlClient.GetStringAsync(_availableUpdate.SumsUrl);
+                string? expectedHex = null;
+                foreach (var line in sumsText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 2 && parts[1].TrimStart('*').Equals(_availableUpdate.MsiName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        expectedHex = parts[0].Trim().ToLowerInvariant();
+                        break;
+                    }
+                }
+                if (!string.IsNullOrEmpty(expectedHex))
+                {
+                    var actualHex = Convert.ToHexString(SHA256.HashData(msiBytes)).ToLowerInvariant();
+                    if (!string.Equals(actualHex, expectedHex, StringComparison.OrdinalIgnoreCase))
+                    {
+                        SendToast("SHA-256 verification failed! Update aborted for safety.");
+                        return;
+                    }
+                }
+            }
+
+            await File.WriteAllBytesAsync(tempMsi, msiBytes);
+            SendToast($"Launching installer for {_availableUpdate.Tag}...");
+            Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{tempMsi}\"") { UseShellExecute = true });
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            SendToast($"Update download failed: {ex.Message}");
+        }
+        finally
+        {
+            _updateInstalling = false;
+            PostToJs("updateAvailable", BuildUpdateDto() ?? new { });
         }
     }
 }

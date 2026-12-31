@@ -39,6 +39,7 @@
       hard_block_sub: "Instant Session 1 termination",
       prefix_title: "Allowed Folder Prefixes",
       hardening_title: "Anti-Bypass Hardening",
+      hardening_badge: "SYSTEM Hardened",
       unlock_title: "Unlock Mechanism",
       unlock_sub: "Stored as PBKDF2-HMAC-SHA256",
       unlock_mode_label: "Active Unlock Mode",
@@ -110,6 +111,7 @@
       hard_block_sub: "إنهاء فوري داخل Session 1",
       prefix_title: "مجلدات مسموحة بالكامل",
       hardening_title: "التحصين ضد التجاوز",
+      hardening_badge: "محصّن على مستوى SYSTEM",
       unlock_title: "آلية فك القفل",
       unlock_sub: "مشفّرة عبر PBKDF2-HMAC-SHA256",
       unlock_mode_label: "وضع فك القفل النشط",
@@ -169,7 +171,7 @@
   ];
 
   const DEFAULT_PREVIEW_STATE = {
-    version: "1.0.2",
+    version: "1.0.3",
     language: "en",
     isPreview: true,
     serviceConnected: true,
@@ -316,6 +318,7 @@
     const meta = VIEW_META[currentView]?.[lang] || VIEW_META.dashboard[lang];
     document.getElementById("viewTitle").textContent = meta[0];
     document.getElementById("viewSubtitle").textContent = meta[1];
+    renderUpdateButtons();
   }
 
   function render() {
@@ -539,12 +542,49 @@
       ["Windows Service", state.serviceStatus || "Running (SYSTEM)"],
       ["Session 1 Guard", state.guardStatus || "Standby"],
       ["Policy Engine", "HKLM URLAllowlist"],
-      ["DACL Protection", "SYSTEM Hardened"],
+      ["DACL Protection", "SYSTEM-Only Write / Key"],
       ["Config Integrity", state.hmacValid ? "SHA-256 HMAC OK" : "Check Needed"],
       ["Update Channel", "GitHub Releases"],
     ].map(([k, v]) => `<div class="kpi-card"><div class="kpi-label"><span>${k}</span></div><div style="font-size:13.5px;font-weight:700;color:#e0f2fe;margin-top:6px;font-family:var(--font-mono);">${escapeHtml(v)}</div></div>`).join("");
 
+    renderUpdateButtons();
     applyLanguage();
+  }
+
+  function renderUpdateButtons() {
+    const ar = state.language === "ar";
+    const info = state.updateInfo && state.updateInfo.version ? state.updateInfo : null;
+    const locked = !!state.lockState?.active;
+    const topBtn = document.getElementById("btnUpdateTop");
+    const topTxt = document.getElementById("btnUpdateTopText");
+    const setBtn = document.getElementById("btnInstallUpdate");
+    const setTxt = document.getElementById("btnInstallUpdateText");
+    const sub = document.getElementById("updateStatusSub");
+
+    if (!info) {
+      topBtn.style.display = "none";
+      setBtn.style.display = "none";
+      return;
+    }
+
+    const sizeMb = info.sizeBytes ? ` (${(info.sizeBytes / 1048576).toFixed(1)} MB)` : "";
+    const label = info.installing
+      ? (ar ? "جاري التحديث..." : "Downloading...")
+      : (ar ? `تحديث ${info.tag}` : `Update ${info.tag}`);
+
+    topBtn.style.display = "inline-flex";
+    topBtn.disabled = !!info.installing || locked;
+    topTxt.textContent = label;
+
+    setBtn.style.display = "inline-flex";
+    setBtn.disabled = !!info.installing || locked;
+    setTxt.textContent = label;
+
+    if (sub) {
+      sub.textContent = ar
+        ? `تحديث جديد متاح: ${info.tag}${sizeMb} — يُحمّل ويُتحقق بـ SHA-256 تلقائياً`
+        : `New release available: ${info.tag}${sizeMb} — verified with SHA-256`;
+    }
   }
 
   function escapeHtml(str) {
@@ -689,6 +729,9 @@
         }
       } else if (msg.type === "pickedApp" && msg.payload?.path) {
         document.getElementById("newAppInput").value = msg.payload.path;
+      } else if (msg.type === "updateAvailable") {
+        state.updateInfo = msg.payload && msg.payload.version ? msg.payload : null;
+        renderUpdateButtons();
       }
     });
   }
@@ -788,6 +831,8 @@
   });
   document.getElementById("btnExportLogs").addEventListener("click", () => send("exportLogs"));
   document.getElementById("btnCheckUpdates").addEventListener("click", () => send("checkUpdates"));
+  document.getElementById("btnUpdateTop").addEventListener("click", () => send("installUpdate"));
+  document.getElementById("btnInstallUpdate").addEventListener("click", () => send("installUpdate"));
   document.getElementById("btnExportCfg").addEventListener("click", () => send("exportConfig"));
   document.getElementById("btnImportCfg").addEventListener("click", () => send("importConfig"));
   document.getElementById("btnOpenLogs").addEventListener("click", () => send("openDataDir"));

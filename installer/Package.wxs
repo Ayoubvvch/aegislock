@@ -17,6 +17,15 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/Ayoubvvch/aegislock" />
     <Property Id="ARPNOREPAIR" Value="yes" />
 
+    <!-- Ensure .NET 8 Runtime is present for slim framework-dependent builds -->
+    <Property Id="DOTNET_EXE">
+      <DirectorySearch Id="DotNetRootSearch" Path="[ProgramFiles64Folder]dotnet">
+        <FileSearch Id="DotNetExeSearch" Name="dotnet.exe" />
+      </DirectorySearch>
+    </Property>
+    <Launch Condition="Installed OR DOTNET_EXE"
+            Message="AegisLock requires .NET 8 Desktop Runtime (x64). Download it from: https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe" />
+
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="AegisLock">
         <Directory Id="ServiceDir" Name="service" />
@@ -34,6 +43,9 @@
 
     <!-- Windows Service (NT AUTHORITY\SYSTEM, Auto-Start, Auto-Recovery) -->
     <ComponentGroup Id="ServiceComponents" Directory="ServiceDir">
+      <Files Include="$(var.ServicePublishDir)\**">
+        <Exclude Files="$(var.ServicePublishDir)\AegisLock.Service.exe" />
+      </Files>
       <Component Id="AegisLockServiceExe" Guid="91A2B3C4-1111-4A4A-8888-000000000001">
         <File Id="ServiceExeFile" Source="$(var.ServicePublishDir)\AegisLock.Service.exe" KeyPath="yes" />
         <ServiceInstall Id="InstallAegisLockService"
@@ -62,12 +74,15 @@
 
     <!-- CLI (uninstall guard + SSH/Admin rescue) -->
     <ComponentGroup Id="CliComponents" Directory="CliDir">
+      <Files Include="$(var.CliPublishDir)\**">
+        <Exclude Files="$(var.CliPublishDir)\aegislock-cli.exe" />
+      </Files>
       <Component Id="AegisLockCliExe" Guid="91A2B3C4-2222-4A4A-8888-000000000002">
         <File Id="CliExeFile" Source="$(var.CliPublishDir)\aegislock-cli.exe" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
-    <!-- App & Guard self-contained directories (harvested natively by WiX v5 Files) -->
+    <!-- App & Guard framework-dependent directories (harvested natively by WiX v5 Files) -->
     <ComponentGroup Id="AppComponents" Directory="AppDir">
       <Files Include="$(var.AppPublishDir)\**">
         <Exclude Files="$(var.AppPublishDir)\AegisLock.App.exe" />

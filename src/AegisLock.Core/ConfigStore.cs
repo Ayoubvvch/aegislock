@@ -55,7 +55,7 @@ public static class ConfigStore
                 AccessControlType.Allow));
             ds.AddAccessRule(new FileSystemAccessRule(
                 new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-                FileSystemRights.FullControl,
+                FileSystemRights.ReadAndExecute,
                 InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
                 PropagationFlags.None,
                 AccessControlType.Allow));
@@ -66,37 +66,81 @@ public static class ConfigStore
                 PropagationFlags.None,
                 AccessControlType.Allow));
             di.SetAccessControl(ds);
+
+            // Re-apply inheritance to existing non-secret files so stale Admin write ACEs from older versions are removed.
+            foreach (var file in Directory.GetFiles(BaseDir))
+            {
+                if (string.Equals(Path.GetFileName(file), ".hmac_key", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                try
+                {
+                    var fi = new FileInfo(file);
+                    var fs = fi.GetAccessControl();
+                    fs.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                    foreach (FileSystemAccessRule rule in fs.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)))
+                        fs.RemoveAccessRuleSpecific(rule);
+                    fi.SetAccessControl(fs);
+                }
+                catch { }
+            }
+
+            HardenHmacKeyAcl();
         }
         catch { }
+    }
+
+    public static void HardenHmacKeyAcl()
+    {
+        try
+        {
+            if (!File.Exists(HmacKeyPath)) return;
+            var fi = new FileInfo(HmacKeyPath);
+            var fs = new FileSecurity();
+            fs.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            fs.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                FileSystemRights.FullControl, AccessControlType.Allow));
+            fi.SetAccessControl(fs);
+        }
+        catch { }
+    }
+
+    public static bool TryReadHmacKey(out byte[]? key, out bool denied)
+    {
+        key = null;
+        denied = false;
+        if (!File.Exists(HmacKeyPath)) return false;
+        try
+        {
+            var hex = File.ReadAllText(HmacKeyPath).Trim();
+            var bytes = Convert.FromHexString(hex);
+            if (bytes.Length >= 32)
+            {
+                key = bytes;
+                return true;
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            denied = true;
+        }
+        catch { }
+        return false;
     }
 
     public static byte[] GetOrCreateHmacKey()
     {
         EnsureDirectories();
-        if (File.Exists(HmacKeyPath))
-        {
-            try
-            {
-                var hex = File.ReadAllText(HmacKeyPath).Trim();
-                var bytes = Convert.FromHexString(hex);
-                if (bytes.Length >= 32) return bytes;
-            }
-            catch { }
-        }
+        if (TryReadHmacKey(out var existing, out var denied) && existing is not null)
+            return existing;
+        if (denied)
+            throw new UnauthorizedAccessException("HMAC signing key is restricted to NT AUTHORITY\\SYSTEM.");
+
         var key = RandomNumberGenerator.GetBytes(32);
         try
         {
             AtomicWriteText(HmacKeyPath, Convert.ToHexString(key));
-            var fi = new FileInfo(HmacKeyPath);
-            var fs = new FileSecurity();
-            fs.SetAccessRuleProtection(true, false);
-            fs.AddAccessRule(new FileSystemAccessRule(
-                new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-                FileSystemRights.FullControl, AccessControlType.Allow));
-            fs.AddAccessRule(new FileSystemAccessRule(
-                new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-                FileSystemRights.FullControl, AccessControlType.Allow));
-            fi.SetAccessControl(fs);
+            HardenHmacKeyAcl();
         }
         catch { }
         return key;
@@ -241,7 +285,43 @@ public static class ConfigStore
         lock (FileLock)
         {
             EnsureDirectories();
-            var key = GetOrCreateHmacKey();
+            if (!TryReadHmacKey(out var key, out var keyDenied))
+            {
+                if (keyDenied)
+                {
+                    // Non-SYSTEM caller cannot read the SYSTEM-only HMAC key; read payload for display
+                    // without falsely treating the lock as inactive or overwriting the key.
+                    var unverified = TryReadStatePayloadUnverified(StatePath) ?? TryReadStatePayloadUnverified(StateShadowPath);
+                    return (unverified ?? new LockState(), false);
+                }
+
+                if (!File.Exists(StatePath) && !File.Exists(StateShadowPath))
+                {
+                    try
+                    {
+                        var fresh = new LockState();
+                        SaveState(fresh);
+                        return (fresh, true);
+                    }
+                    catch
+                    {
+                        return (new LockState(), false);
+                    }
+                }
+
+                try
+                {
+                    key = GetOrCreateHmacKey();
+                }
+                catch
+                {
+                    var unverified = TryReadStatePayloadUnverified(StatePath) ?? TryReadStatePayloadUnverified(StateShadowPath);
+                    return (unverified ?? new LockState(), false);
+                }
+            }
+
+            if (key is null)
+                return (new LockState(), false);
 
             var main = TryReadSignedState(StatePath, key);
             if (main.Ok && main.State is not null)
@@ -265,6 +345,19 @@ public static class ConfigStore
 
             return (new LockState(), false);
         }
+    }
+
+    private static LockState? TryReadStatePayloadUnverified(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var raw = File.ReadAllText(path, Encoding.UTF8);
+            var env = JsonSerializer.Deserialize<SignedEnvelope<LockState>>(raw, JsonOpts);
+            return env?.Payload;
+        }
+        catch { }
+        return null;
     }
 
     private static (bool Ok, LockState? State) TryReadSignedState(string path, byte[] key)

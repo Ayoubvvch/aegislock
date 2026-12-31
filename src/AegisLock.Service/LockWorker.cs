@@ -253,7 +253,7 @@ public sealed class LockWorker : BackgroundService
 
                     var dto = new
                     {
-                        version = "1.0.2",
+                        version = "1.0.3",
                         language = _config.Language,
                         serviceConnected = true,
                         serviceStatus = "Running (SYSTEM)",

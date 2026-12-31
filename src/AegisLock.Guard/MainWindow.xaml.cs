@@ -53,22 +53,47 @@ public partial class MainWindow : Window
         Top = 2;
     }
 
+    private bool _lastKnownActive = true;
+
+    private bool QueryIsLockActive()
+    {
+        var resp = IpcClient.Send("status", null, 800);
+        if (resp is { Ok: true })
+        {
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(resp.JsonData);
+                if (doc.RootElement.TryGetProperty("active", out var act))
+                    _lastKnownActive = act.GetBoolean();
+                if (doc.RootElement.TryGetProperty("remainingSeconds", out var r))
+                {
+                    _lastSvcRemaining = r.GetInt64();
+                    _lastSvcSyncTick = Environment.TickCount64;
+                }
+                return _lastKnownActive;
+            }
+            catch { }
+        }
+        // Fallback when IPC is temporarily unreachable (reads payload even when .hmac_key is SYSTEM-only)
+        var (st, _) = ConfigStore.LoadStateVerified();
+        return st.Active;
+    }
+
     private void OnClosingGuard(object? sender, CancelEventArgs e)
     {
-        var (st, _) = ConfigStore.LoadStateVerified();
-        if (st.Active) e.Cancel = true;
+        if (QueryIsLockActive()) e.Cancel = true;
     }
 
     private void UiTick(object? sender, EventArgs e)
     {
-        var (st, _) = ConfigStore.LoadStateVerified();
-        if (!st.Active)
+        if (!QueryIsLockActive())
         {
             _cts.Cancel();
             _uiTimer.Stop();
             Application.Current.Shutdown();
             return;
         }
+        var (st, _) = ConfigStore.LoadStateVerified();
 
         if (st.TotalSeconds > 0)
         {

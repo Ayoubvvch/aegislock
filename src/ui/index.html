@@ -75,7 +75,7 @@
           <button class="lang-btn active" data-lang="en">EN</button>
           <button class="lang-btn" data-lang="ar">عربي</button>
         </div>
-        <div class="ver-tag" id="verTag">v1.0.2 • win-x64</div>
+        <div class="ver-tag" id="verTag">v1.0.3 • win-x64</div>
       </div>
     </aside>
 
@@ -87,6 +87,10 @@
           <p id="viewSubtitle">Zero-bypass Windows Service focus engine with multi-browser HKLM lockdown.</p>
         </div>
         <div class="topbar-actions">
+          <button class="btn btn-update btn-sm" id="btnUpdateTop" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="btnUpdateTopText">Update</span>
+          </button>
           <button class="btn btn-secondary btn-sm" id="btnRefresh">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             <span data-i18n="refresh">Sync</span>
@@ -283,7 +287,7 @@
             <div class="card">
               <div class="card-header">
                 <h3 data-i18n="hardening_title">Anti-Bypass Hardening</h3>
-                <span class="chip green">Cold Turkey++</span>
+                <span class="chip green" data-i18n="hardening_badge">SYSTEM Hardened</span>
               </div>
               <div id="hardeningRows"></div>
             </div>
@@ -401,9 +405,14 @@
               <div class="setting-row">
                 <div>
                   <strong data-i18n="github_releases">GitHub Releases (MSI Updates)</strong>
-                  <small data-i18n="github_releases_sub">In-place MSI upgrade keeps your profiles & history</small>
+                  <small id="updateStatusSub" data-i18n="github_releases_sub">In-place MSI upgrade keeps your profiles & history</small>
                 </div>
-                <button class="btn btn-secondary btn-sm" id="btnCheckUpdates" data-i18n="check_updates">Check Updates</button>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button class="btn btn-update btn-sm" id="btnInstallUpdate" style="display:none;">
+                    <span id="btnInstallUpdateText">Update</span>
+                  </button>
+                  <button class="btn btn-secondary btn-sm" id="btnCheckUpdates" data-i18n="check_updates">Check Updates</button>
+                </div>
               </div>
               <div class="setting-row">
                 <div>
