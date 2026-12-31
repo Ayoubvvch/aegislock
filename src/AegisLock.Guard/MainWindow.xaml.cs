@@ -20,6 +20,9 @@ public partial class MainWindow : Window
     private AegisConfig _cfg;
     private bool _collapsed;
     private UnlockWindow? _unlockWindow;
+    private int _syncCounter;
+    private long _lastSvcRemaining = -1;
+    private long _lastSvcSyncTick;
 
     public MainWindow()
     {
@@ -67,9 +70,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (st.TotalSeconds > 0 && st.EndsAtUtc.HasValue)
+        if (st.TotalSeconds > 0)
         {
-            long rem = Math.Max(0, (long)(st.EndsAtUtc.Value - DateTimeOffset.UtcNow).TotalSeconds);
+            long rem = ComputeMonotonicRemaining(st);
             var ts = TimeSpan.FromSeconds(rem);
             TimerText.Text = ts.TotalHours >= 1
                 ? $"{(int)ts.TotalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}"
@@ -81,6 +84,55 @@ public partial class MainWindow : Window
         }
 
         Topmost = true;
+    }
+
+    private long ComputeMonotonicRemaining(LockState st)
+    {
+        // Sync authoritative monotonic remaining time from SYSTEM service every ~5s
+        if (++_syncCounter % 6 == 1)
+        {
+            _ = Task.Run(() =>
+            {
+                var resp = IpcClient.Send("status", null, 800);
+                if (resp is { Ok: true })
+                {
+                    try
+                    {
+                        using var doc = System.Text.Json.JsonDocument.Parse(resp.JsonData);
+                        if (doc.RootElement.TryGetProperty("remainingSeconds", out var r))
+                        {
+                            _lastSvcRemaining = r.GetInt64();
+                            _lastSvcSyncTick = Environment.TickCount64;
+                        }
+                    }
+                    catch { }
+                }
+            });
+        }
+
+        long wallRem = st.EndsAtUtc.HasValue
+            ? (long)Math.Max(0, (st.EndsAtUtc.Value - DateTimeOffset.UtcNow).TotalSeconds)
+            : 0;
+
+        long monoLocal = 0;
+        if (st.LockedAtTick64 > 0 && Environment.TickCount64 >= st.LockedAtTick64)
+        {
+            long elapsed = (Environment.TickCount64 - st.LockedAtTick64) / 1000L;
+            monoLocal = Math.Max(0, st.RemainingSecondsAtSnapshot - elapsed);
+        }
+        else if (st.LockedAtTick64 > 0)
+        {
+            monoLocal = st.RemainingSecondsAtSnapshot;
+        }
+
+        long svcRem = 0;
+        if (_lastSvcRemaining >= 0 && _lastSvcSyncTick > 0 && Environment.TickCount64 >= _lastSvcSyncTick)
+        {
+            svcRem = Math.Max(0, _lastSvcRemaining - (Environment.TickCount64 - _lastSvcSyncTick) / 1000L);
+        }
+
+        // Take the MAX so moving Windows clock forward can NEVER make the HUD falsely display 00:00
+        return Math.Max(wallRem, Math.Max(monoLocal, svcRem));
     }
 
     private async Task EnforcerLoop(CancellationToken ct)
@@ -119,7 +171,20 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void OpenGemini_Click(object sender, RoutedEventArgs e) => LaunchUrl("https://gemini.google.com/app");
+    private void OpenGemini_Click(object sender, RoutedEventArgs e)
+    {
+        if (File.Exists(ChromeExe))
+        {
+            LaunchUrl("https://gemini.google.com/app");
+            return;
+        }
+        var geminiApp = _cfg.AllowedApps.FirstOrDefault(a => Path.GetFileName(a).Equals("Gemini.exe", StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrEmpty(geminiApp) && File.Exists(geminiApp))
+        {
+            try { Process.Start(new ProcessStartInfo(geminiApp) { UseShellExecute = false }); }
+            catch { }
+        }
+    }
     private void OpenAiStudio_Click(object sender, RoutedEventArgs e) => LaunchUrl("https://aistudio.google.com/");
     private void OpenYouTube_Click(object sender, RoutedEventArgs e) => LaunchUrl("https://www.youtube.com/");
 

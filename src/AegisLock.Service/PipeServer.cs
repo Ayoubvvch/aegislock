@@ -25,6 +25,9 @@ public sealed class PipeServer
             {
                 var ps = new PipeSecurity();
                 ps.AddAccessRule(new PipeAccessRule(
+                    new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
+                    PipeAccessRights.FullControl, AccessControlType.Deny));
+                ps.AddAccessRule(new PipeAccessRule(
                     new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
                     PipeAccessRights.FullControl, AccessControlType.Allow));
                 ps.AddAccessRule(new PipeAccessRule(
@@ -69,12 +72,31 @@ public sealed class PipeServer
             {
                 using var reader = new StreamReader(pipe, Encoding.UTF8, false, leaveOpen: true);
                 var line = await reader.ReadLineAsync(ct);
-                if (string.IsNullOrWhiteSpace(line)) return;
+                if (string.IsNullOrWhiteSpace(line) || line.Length > 262_144) return;
 
                 var req = JsonSerializer.Deserialize<IpcRequest>(line, ConfigStore.JsonOpts);
+                bool isPrivilegedCaller = false;
+                if (req is not null)
+                {
+                    // Authenticate caller identity at the OS kernel level (cannot be spoofed via JSON payload)
+                    try
+                    {
+                        pipe.RunAsClient(() =>
+                        {
+                            using var id = WindowsIdentity.GetCurrent();
+                            var principal = new WindowsPrincipal(id);
+                            isPrivilegedCaller = id.IsSystem || principal.IsInRole(WindowsBuiltInRole.Administrator);
+                        });
+                    }
+                    catch
+                    {
+                        isPrivilegedCaller = false;
+                    }
+                }
+
                 var resp = req is null
                     ? new IpcResponse { Ok = false, Message = "Malformed IPC request." }
-                    : _worker.HandleCommand(req);
+                    : _worker.HandleCommand(req, isPrivilegedCaller);
 
                 var outBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(resp, ConfigStore.JsonOpts) + "\n");
                 await pipe.WriteAsync(outBytes, ct);

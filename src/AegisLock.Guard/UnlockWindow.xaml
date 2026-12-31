@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AegisLock — Verify to Unlock"
-        Width="490"
+        Width="580"
         SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
@@ -20,8 +20,8 @@
                  FontSize="12.5" Foreground="#94A3B8" Margin="0,4,0,14" TextWrapping="Wrap"/>
 
       <Border Background="#05080F" BorderBrush="#26334B" BorderThickness="1" CornerRadius="11" Padding="16" Margin="0,0,0,14">
-        <TextBlock x:Name="ChallengeText" FontFamily="Consolas" FontSize="14.5" Foreground="#E0F2FE"
-                   TextWrapping="Wrap" TextAlignment="Center"/>
+        <TextBlock x:Name="ChallengeText" FontFamily="Consolas" FontSize="13.5" LineHeight="24" Foreground="#E0F2FE"
+                   TextWrapping="Wrap" TextAlignment="Left"/>
       </Border>
 
       <TextBox x:Name="AnswerBox" Background="#0F172A" Foreground="#F8FAFC" CaretBrush="#38BDF8"

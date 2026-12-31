@@ -45,6 +45,8 @@ public sealed class HardeningSettings
     public bool PersistAcrossReboot { get; set; } = true;
     public bool PreventUninstallWhileLocked { get; set; } = true;
     public bool ExponentialCooldown { get; set; } = true;
+    public int LimitsRequiredCount { get; set; } = 2; // 1..5 consecutive distinct limits
+    public string LimitsDifficulty { get; set; } = "hard"; // standard | hard | brutal
 }
 
 public sealed class FocusProfile
@@ -87,16 +89,19 @@ public sealed class LockState
     public int TotalSeconds { get; set; }
     public long LockedAtTick64 { get; set; }
     public long RemainingSecondsAtSnapshot { get; set; }
+    public DateTimeOffset? LastHeartbeatUtc { get; set; }
     public string LockedBy { get; set; } = "";
     public string? ScheduleId { get; set; }
     public DateTimeOffset? UnlockedAtUtc { get; set; }
     public string UnlockedBy { get; set; } = "";
     public int FailedAttempts { get; set; }
     public DateTimeOffset? CooldownUntilUtc { get; set; }
+    public long CooldownUntilTick64 { get; set; }
     public string ActiveChallengeId { get; set; } = "";
     public string ActiveChallengePrompt { get; set; } = "";
     public string ActiveChallengeAnswerHash { get; set; } = "";
     public string ActiveChallengeSalt { get; set; } = "";
+    public int ActiveChallengeCount { get; set; } = 1;
 }
 
 public sealed class SignedEnvelope<T>
@@ -137,6 +142,8 @@ public sealed class ChallengePayload
     public string Prompt { get; set; } = "";
     public int CooldownSecondsRemaining { get; set; }
     public int FailedAttempts { get; set; }
+    public int RequiredCount { get; set; } = 1;
+    public long RemainingSeconds { get; set; }
 }
 
 public sealed class IpcRequest

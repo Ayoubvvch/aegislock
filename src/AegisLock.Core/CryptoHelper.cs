@@ -91,6 +91,16 @@ public static class CryptoHelper
 
     public static string NormalizeAnswer(string? raw)
     {
-        return (raw ?? string.Empty).Trim().TrimStart('+').Replace(" ", "");
+        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        // Support multi-limit answers separated by comma, semicolon, or whitespace
+        // e.g. "+3, +5" / "3;5" / "3 5" -> "3,5"
+        var s = raw.Trim();
+        if (s.Contains(',') || s.Contains(';'))
+        {
+            var parts = s.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(p => p.TrimStart('+').Replace(" ", ""));
+            return string.Join(",", parts);
+        }
+        return s.TrimStart('+').Replace(" ", "");
     }
 }

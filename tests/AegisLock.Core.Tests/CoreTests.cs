@@ -83,13 +83,41 @@ public sealed class CoreTests
     [Fact]
     public void LimitsGenerator_ProducesValidIntegerAnswers()
     {
-        for (int seed = 0; seed < 40; seed++)
+        for (int seed = 0; seed < 200; seed++)
         {
             var ch = LimitsChallengeGenerator.GenerateLimit(seed);
             Assert.Equal("limits", ch.Mode);
             Assert.Contains("lim", ch.Prompt);
             Assert.True(int.TryParse(ch.Answer, out int val) && val > 0, $"Invalid limit answer: {ch.Answer} for {ch.Prompt}");
         }
+    }
+
+    [Fact]
+    public void LimitsGenerator_MultiLimit_AllTiersReturnDistinctExactIntegers()
+    {
+        foreach (var diff in new[] { "standard", "hard", "brutal" })
+        {
+            for (int n = 1; n <= 5; n++)
+            {
+                var ch = LimitsChallengeGenerator.GenerateMultiLimit(n, diff, 42 + n);
+                Assert.Equal("limits", ch.Mode);
+                var lines = ch.Prompt.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                var answers = ch.Answer.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                Assert.Equal(n, lines.Length);
+                Assert.Equal(n, answers.Length);
+                Assert.Equal(n, lines.Distinct().Count());
+                foreach (var a in answers)
+                    Assert.True(int.TryParse(a, out int v) && v > 0, $"Invalid multi-limit answer '{a}' in {ch.Prompt}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Crypto_NormalizeAnswer_HandlesMultiValueSeparators()
+    {
+        Assert.Equal("4,12", CryptoHelper.NormalizeAnswer(" 4, 12 "));
+        Assert.Equal("4,12", CryptoHelper.NormalizeAnswer("+4; +12"));
+        Assert.Equal("7", CryptoHelper.NormalizeAnswer(" +7 "));
     }
 
     [Fact]

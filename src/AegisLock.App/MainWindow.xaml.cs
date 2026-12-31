@@ -13,14 +13,14 @@ namespace AegisLock.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentVersion = "1.0.0";
+    private const string CurrentVersion = "1.0.1";
     private const string ReleasesApi = "https://api.github.com/repos/Ayoubvvch/aegislock/releases/latest";
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
 
     private AegisConfig _cachedConfig = ConfigStore.LoadConfig();
-    private GeneratedChallenge _sampleLimit = LimitsChallengeGenerator.GenerateLimit();
+    private GeneratedChallenge _sampleLimit = LimitsChallengeGenerator.GenerateMultiLimit(2, "hard");
     private static readonly HttpClient Http = CreateHttpClient();
 
     private static HttpClient CreateHttpClient()
@@ -336,7 +336,32 @@ public partial class MainWindow : Window
                 }
 
                 case "newSampleLimit":
-                    _sampleLimit = LimitsChallengeGenerator.GenerateLimit();
+                    _sampleLimit = LimitsChallengeGenerator.GenerateMultiLimit(
+                        _cachedConfig.Hardening.LimitsRequiredCount,
+                        _cachedConfig.Hardening.LimitsDifficulty);
+                    await PushStateAsync();
+                    break;
+
+                case "setLimitsCount":
+                    _cachedConfig.Hardening.LimitsRequiredCount = Math.Clamp(payload.GetProperty("count").GetInt32(), 1, 5);
+                    _sampleLimit = LimitsChallengeGenerator.GenerateMultiLimit(
+                        _cachedConfig.Hardening.LimitsRequiredCount,
+                        _cachedConfig.Hardening.LimitsDifficulty);
+                    await SaveConfigAsync(_cachedConfig);
+                    await PushStateAsync();
+                    break;
+
+                case "setLimitsDifficulty":
+                    _cachedConfig.Hardening.LimitsDifficulty = (payload.GetProperty("difficulty").GetString() ?? "hard").ToLowerInvariant() switch
+                    {
+                        "standard" => "standard",
+                        "brutal" => "brutal",
+                        _ => "hard"
+                    };
+                    _sampleLimit = LimitsChallengeGenerator.GenerateMultiLimit(
+                        _cachedConfig.Hardening.LimitsRequiredCount,
+                        _cachedConfig.Hardening.LimitsDifficulty);
+                    await SaveConfigAsync(_cachedConfig);
                     await PushStateAsync();
                     break;
 

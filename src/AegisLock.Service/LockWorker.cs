@@ -14,6 +14,7 @@ public sealed class LockWorker : BackgroundService
     private int _policyTick;
     private int _minuteAccumSec;
     private int _scheduleTick;
+    private int _snapshotTick;
 
     public string InstallRoot { get; }
     public string GuardExePath { get; }
@@ -35,6 +36,19 @@ public sealed class LockWorker : BackgroundService
         ConfigStore.AppendAudit("info", "AegisLock SYSTEM Service started.");
         if (_state.Active)
         {
+            // Reboot detected: TickCount64 reset below saved snapshot -> re-anchor monotonically
+            // so BIOS/Windows clock jumps during reboot CANNOT bypass remaining focus time.
+            if (_state.TotalSeconds > 0 && _state.LockedAtTick64 > 0 && Environment.TickCount64 < _state.LockedAtTick64)
+            {
+                _state.LockedAtTick64 = Environment.TickCount64;
+                _state.LastHeartbeatUtc = DateTimeOffset.UtcNow;
+                if (_state.CooldownUntilTick64 > 0)
+                {
+                    _state.CooldownUntilTick64 = 0; // fall back to wall-clock CooldownUntilUtc after reboot
+                }
+                ConfigStore.SaveState(_state);
+                ConfigStore.AppendAudit("info", $"Reboot detected — re-anchored monotonic timer ({_state.RemainingSecondsAtSnapshot}s remaining).");
+            }
             NativeMethods.ApplyProcessProtection(true);
             var prof = GetActiveProfile();
             PolicyEngine.ApplyPolicies(_config, prof);
@@ -97,6 +111,15 @@ public sealed class LockWorker : BackgroundService
             if (++_policyTick % 10 == 1)
             {
                 PolicyEngine.ApplyPolicies(_config, GetActiveProfile());
+            }
+
+            // Persist monotonic remaining-time snapshot every ~15s (survives reboot + clock-skew attacks)
+            if (_state.TotalSeconds > 0 && ++_snapshotTick % 12 == 0)
+            {
+                _state.RemainingSecondsAtSnapshot = remaining;
+                _state.LockedAtTick64 = Environment.TickCount64;
+                _state.LastHeartbeatUtc = DateTimeOffset.UtcNow;
+                ConfigStore.SaveState(_state);
             }
 
             // Track focus minutes
@@ -182,18 +205,36 @@ public sealed class LockWorker : BackgroundService
             ? (long)Math.Max(0, (s.EndsAtUtc.Value - DateTimeOffset.UtcNow).TotalSeconds)
             : 0;
 
-        if (_config.Hardening.ClockTamperProtection && s.LockedAtTick64 > 0 && Environment.TickCount64 >= s.LockedAtTick64)
+        if (_config.Hardening.ClockTamperProtection && s.LockedAtTick64 > 0)
         {
-            long elapsedMonoSec = (Environment.TickCount64 - s.LockedAtTick64) / 1000L;
-            long monoRem = Math.Max(0, s.RemainingSecondsAtSnapshot - elapsedMonoSec);
-            // Take the LARGER remaining time so moving Windows clock forward CANNOT unlock early!
-            return Math.Max(wallRem, monoRem);
+            if (Environment.TickCount64 >= s.LockedAtTick64)
+            {
+                long elapsedMonoSec = (Environment.TickCount64 - s.LockedAtTick64) / 1000L;
+                long monoRem = Math.Max(0, s.RemainingSecondsAtSnapshot - elapsedMonoSec);
+                // Take the LARGER remaining time so moving Windows clock forward CANNOT unlock early!
+                return Math.Max(wallRem, monoRem);
+            }
+            // TickCount64 wrapped/rebooted before re-anchor: never prematurely drop below snapshot
+            return Math.Max(wallRem, s.RemainingSecondsAtSnapshot);
         }
 
         return wallRem;
     }
 
-    public IpcResponse HandleCommand(IpcRequest req)
+    public int ComputeCooldownRemainingSeconds(LockState s)
+    {
+        int wallCd = 0;
+        if (s.CooldownUntilUtc.HasValue && s.CooldownUntilUtc.Value > DateTimeOffset.UtcNow)
+            wallCd = (int)Math.Ceiling((s.CooldownUntilUtc.Value - DateTimeOffset.UtcNow).TotalSeconds);
+
+        int monoCd = 0;
+        if (_config.Hardening.ClockTamperProtection && s.CooldownUntilTick64 > 0 && Environment.TickCount64 < s.CooldownUntilTick64)
+            monoCd = (int)Math.Ceiling((s.CooldownUntilTick64 - Environment.TickCount64) / 1000.0);
+
+        return Math.Max(wallCd, monoCd);
+    }
+
+    public IpcResponse HandleCommand(IpcRequest req, bool isPrivilegedCaller = false)
     {
         lock (_stateLock)
         {
@@ -212,7 +253,7 @@ public sealed class LockWorker : BackgroundService
 
                     var dto = new
                     {
-                        version = "1.0.0",
+                        version = "1.0.1",
                         language = _config.Language,
                         serviceConnected = true,
                         serviceStatus = "Running (SYSTEM)",
@@ -254,6 +295,9 @@ public sealed class LockWorker : BackgroundService
 
                 case "lock":
                 {
+                    if (_state.Active)
+                        return new IpcResponse { Ok = false, Message = "Focus Shield is already active — cannot shorten or overwrite an active lock." };
+
                     var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(req.JsonPayload) ? "{}" : req.JsonPayload);
                     int mins = doc.RootElement.TryGetProperty("durationMinutes", out var dm) ? dm.GetInt32() : _config.SelectedDurationMinutes;
                     string? pid = doc.RootElement.TryGetProperty("profileId", out var pp) ? pp.GetString() : _config.ActiveProfileId;
@@ -266,23 +310,23 @@ public sealed class LockWorker : BackgroundService
                     if (!_state.Active)
                         return new IpcResponse { Ok = false, Message = "Lock is not active." };
 
-                    int cdRem = 0;
-                    if (_state.CooldownUntilUtc.HasValue && _state.CooldownUntilUtc.Value > DateTimeOffset.UtcNow)
-                        cdRem = (int)Math.Ceiling((_state.CooldownUntilUtc.Value - DateTimeOffset.UtcNow).TotalSeconds);
+                    int cdRem = ComputeCooldownRemainingSeconds(_state);
 
                     var mode = _state.UnlockMode;
                     if (mode == "limits" || mode == "typing")
                     {
                         if (string.IsNullOrWhiteSpace(_state.ActiveChallengePrompt) || string.IsNullOrWhiteSpace(_state.ActiveChallengeAnswerHash))
                         {
+                            int reqCount = mode == "limits" ? Math.Clamp(_config.Hardening.LimitsRequiredCount, 1, 5) : 1;
                             var gen = mode == "typing"
                                 ? LimitsChallengeGenerator.GenerateTypingChallenge()
-                                : LimitsChallengeGenerator.GenerateLimit();
+                                : LimitsChallengeGenerator.GenerateMultiLimit(reqCount, _config.Hardening.LimitsDifficulty);
                             var (salt, hash) = CryptoHelper.HashSecret(CryptoHelper.NormalizeAnswer(gen.Answer), 100_000);
                             _state.ActiveChallengeId = Guid.NewGuid().ToString("N")[..8];
                             _state.ActiveChallengePrompt = gen.Prompt;
                             _state.ActiveChallengeSalt = salt;
                             _state.ActiveChallengeAnswerHash = hash;
+                            _state.ActiveChallengeCount = reqCount;
                             ConfigStore.SaveState(_state);
                         }
                     }
@@ -298,7 +342,9 @@ public sealed class LockWorker : BackgroundService
                             _ => _state.ActiveChallengePrompt
                         },
                         CooldownSecondsRemaining = cdRem,
-                        FailedAttempts = _state.FailedAttempts
+                        FailedAttempts = _state.FailedAttempts,
+                        RequiredCount = mode == "limits" ? Math.Max(1, _state.ActiveChallengeCount) : 1,
+                        RemainingSeconds = ComputeRemainingSeconds(_state)
                     };
                     return new IpcResponse { Ok = true, JsonData = JsonSerializer.Serialize(payload, ConfigStore.JsonOpts) };
                 }
@@ -308,21 +354,24 @@ public sealed class LockWorker : BackgroundService
                     if (!_state.Active)
                         return new IpcResponse { Ok = true, Message = "Already unlocked." };
 
-                    if (_state.CooldownUntilUtc.HasValue && _state.CooldownUntilUtc.Value > DateTimeOffset.UtcNow)
-                    {
-                        int cd = (int)Math.Ceiling((_state.CooldownUntilUtc.Value - DateTimeOffset.UtcNow).TotalSeconds);
-                        return new IpcResponse { Ok = false, Message = $"Cooldown active — wait {cd}s." };
-                    }
-
+                    int cdNow = ComputeCooldownRemainingSeconds(_state);
                     var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(req.JsonPayload) ? "{}" : req.JsonPayload);
                     string answer = doc.RootElement.TryGetProperty("answer", out var a) ? (a.GetString() ?? "") : "";
                     bool emergency = doc.RootElement.TryGetProperty("emergency", out var em) && em.GetBoolean();
 
                     if (emergency)
                     {
+                        if (!isPrivilegedCaller)
+                        {
+                            ConfigStore.AppendAudit("warn", "DENIED unauthorized emergency unlock IPC request (caller is not elevated Admin/SYSTEM).");
+                            return new IpcResponse { Ok = false, Message = "Emergency unlock denied: requires elevated Administrator or SYSTEM privileges." };
+                        }
                         DeactivateLockInternal("cli_emergency");
                         return new IpcResponse { Ok = true, Message = "Emergency unlock completed." };
                     }
+
+                    if (cdNow > 0)
+                        return new IpcResponse { Ok = false, Message = $"Cooldown active — wait {cdNow}s." };
 
                     bool ok = _state.UnlockMode switch
                     {
@@ -343,6 +392,7 @@ public sealed class LockWorker : BackgroundService
                     _state.FailedAttempts++;
                     int waitSec = LimitsChallengeGenerator.ComputeCooldownSeconds(_state.FailedAttempts, _config.Hardening.ExponentialCooldown);
                     _state.CooldownUntilUtc = DateTimeOffset.UtcNow.AddSeconds(waitSec);
+                    _state.CooldownUntilTick64 = Environment.TickCount64 + waitSec * 1000L;
                     // Rotate limits challenge on wrong guess to defeat brute force
                     if (_state.UnlockMode == "limits")
                     {
@@ -362,6 +412,15 @@ public sealed class LockWorker : BackgroundService
                     var newCfg = JsonSerializer.Deserialize<AegisConfig>(req.JsonPayload, ConfigStore.JsonOpts);
                     if (newCfg is null)
                         return new IpcResponse { Ok = false, Message = "Invalid configuration payload." };
+
+                    // Clamp & sanitize challenge rigor parameters
+                    newCfg.Hardening.LimitsRequiredCount = Math.Clamp(newCfg.Hardening.LimitsRequiredCount, 1, 5);
+                    newCfg.Hardening.LimitsDifficulty = (newCfg.Hardening.LimitsDifficulty ?? "hard").ToLowerInvariant() switch
+                    {
+                        "standard" => "standard",
+                        "brutal" => "brutal",
+                        _ => "hard"
+                    };
 
                     // Preserve password hash if omitted by UI update
                     if (string.IsNullOrWhiteSpace(newCfg.PasswordHashHex) && _config.HasPassword)
@@ -444,10 +503,13 @@ public sealed class LockWorker : BackgroundService
             TotalSeconds = totalSec,
             LockedAtTick64 = Environment.TickCount64,
             RemainingSecondsAtSnapshot = totalSec,
+            LastHeartbeatUtc = nowUtc,
             LockedBy = lockedBy,
             ScheduleId = scheduleId,
             FailedAttempts = 0,
             CooldownUntilUtc = null,
+            CooldownUntilTick64 = 0,
+            ActiveChallengeCount = Math.Clamp(_config.Hardening.LimitsRequiredCount, 1, 5),
         };
 
         ConfigStore.SaveState(_state);
@@ -468,6 +530,7 @@ public sealed class LockWorker : BackgroundService
         _state.ActiveChallengeAnswerHash = "";
         _state.ActiveChallengeSalt = "";
         _state.CooldownUntilUtc = null;
+        _state.CooldownUntilTick64 = 0;
         ConfigStore.SaveState(_state);
         NativeMethods.ApplyProcessProtection(false);
         PolicyEngine.RestorePolicies();

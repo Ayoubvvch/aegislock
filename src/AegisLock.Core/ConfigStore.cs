@@ -387,6 +387,13 @@ public static class ConfigStore
                     Message = message
                 };
                 File.AppendAllText(AuditPath, JsonSerializer.Serialize(entry, JsonOpts).Replace("\r", "").Replace("\n", " ") + "\n", Encoding.UTF8);
+                // Keep audit log bounded (~4 MB max, retaining latest 2000 entries)
+                var fi = new FileInfo(AuditPath);
+                if (fi.Exists && fi.Length > 4 * 1024 * 1024)
+                {
+                    var tail = File.ReadAllLines(AuditPath, Encoding.UTF8).TakeLast(2000).ToArray();
+                    AtomicWriteText(AuditPath, string.Join("\n", tail) + "\n");
+                }
             }
             catch { }
         }

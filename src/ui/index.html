@@ -75,7 +75,7 @@
           <button class="lang-btn active" data-lang="en">EN</button>
           <button class="lang-btn" data-lang="ar">عربي</button>
         </div>
-        <div class="ver-tag" id="verTag">v1.0.0 • win-x64</div>
+        <div class="ver-tag" id="verTag">v1.0.1 • win-x64</div>
       </div>
     </aside>
 
@@ -307,6 +307,30 @@
               </div>
               <div class="setting-row">
                 <div>
+                  <strong data-i18n="limits_count_label">Required Limits per Unlock</strong>
+                  <small data-i18n="limits_count_hint">Solve N distinct analytical limits (comma-separated) to disarm</small>
+                </div>
+                <select class="select" id="limitsCountSelect" style="max-width:110px;">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong data-i18n="limits_diff_label">Limits Rigor Level</strong>
+                  <small data-i18n="limits_diff_hint">Hard &amp; Brutal use 2BAC/SM compound exp, trig, ln &amp; radical limits</small>
+                </div>
+                <select class="select" id="limitsDiffSelect" style="max-width:150px;">
+                  <option value="standard">Standard</option>
+                  <option value="hard" selected>Hard (2BAC)</option>
+                  <option value="brutal">Brutal (SM)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div>
                   <strong data-i18n="cooldown_label">Exponential Cooldown</strong>
                   <small data-i18n="cooldown_hint">Wrong attempts double lockout: 30s → 60s → 120s → 300s</small>
                 </div>
@@ -322,7 +346,7 @@
               </div>
               <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
                 <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:8px;" data-i18n="sample_limit">Preview Math Limits Unlock Challenge</label>
-                <div class="challenge-box" id="limitPreviewBox">lim (x→0) [ (e^(2x) - 1 - 2x) / x² ] = ?</div>
+                <div class="challenge-box" id="limitPreviewBox" style="white-space:pre-line;text-align:left;line-height:1.6;">lim (x→0) [ (e^(2x) - 1 - 2x) / x² ] = ?</div>
                 <button class="btn btn-secondary btn-sm" id="btnNewSampleLimit" data-i18n="regenerate">Generate Another</button>
               </div>
             </div>

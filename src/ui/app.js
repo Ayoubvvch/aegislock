@@ -43,6 +43,10 @@
       unlock_sub: "Stored as PBKDF2-HMAC-SHA256",
       unlock_mode_label: "Active Unlock Mode",
       unlock_mode_hint: "Choose friction required to unlock before timer ends",
+      limits_count_label: "Required Limits per Unlock",
+      limits_count_hint: "Solve N distinct analytical limits (comma-separated) to disarm",
+      limits_diff_label: "Limits Rigor Level",
+      limits_diff_hint: "Hard & Brutal use 2BAC/SM compound exp, trig, ln & radical limits",
       cooldown_label: "Exponential Cooldown",
       cooldown_hint: "Wrong attempts double lockout: 30s -> 60s -> 120s -> 300s",
       set_password: "Set / Change Master Password (optional)",
@@ -110,6 +114,10 @@
       unlock_sub: "مشفّرة عبر PBKDF2-HMAC-SHA256",
       unlock_mode_label: "وضع فك القفل النشط",
       unlock_mode_hint: "اختر مستوى الصعوبة المطلوب قبل انتهاء المؤقت",
+      limits_count_label: "عدد النهايات المطلوبة لفك القفل",
+      limits_count_hint: "حلّ N نهايات تحليلية مختلفة (مفصولة بفاصلة) لإلغاء القفل",
+      limits_diff_label: "مستوى صعوبة النهايات",
+      limits_diff_hint: "المستوى الصعب والشامل يستعمل نهايات مركبة (exp, ln, trig, جذور)",
       cooldown_label: "انتظار تصاعدي عند الخطأ",
       cooldown_hint: "تتضاعف مدة الانتظار: 30ث ← 60ث ← 120ث ← 300ث",
       set_password: "تعيين / تغيير كلمة المرور الرئيسية",
@@ -161,7 +169,7 @@
   ];
 
   const DEFAULT_PREVIEW_STATE = {
-    version: "1.0.0",
+    version: "1.0.1",
     language: "en",
     isPreview: true,
     serviceConnected: true,
@@ -231,6 +239,8 @@
       persistAcrossReboot: true,
       preventUninstallWhileLocked: true,
       exponentialCooldown: true,
+      limitsRequiredCount: 2,
+      limitsDifficulty: "hard",
     },
     unlockMode: "limits",
     schedules: [
@@ -487,6 +497,10 @@
 
     document.getElementById("unlockModeSelect").value = state.unlockMode || "limits";
     document.getElementById("unlockModeSelect").disabled = locked;
+    document.getElementById("limitsCountSelect").value = String(state.hardening?.limitsRequiredCount || 2);
+    document.getElementById("limitsCountSelect").disabled = locked;
+    document.getElementById("limitsDiffSelect").value = state.hardening?.limitsDifficulty || "hard";
+    document.getElementById("limitsDiffSelect").disabled = locked;
     document.getElementById("chkExponentialCooldown").checked = !!state.hardening?.exponentialCooldown;
     document.getElementById("chkExponentialCooldown").disabled = locked;
     document.getElementById("newPasswordInput").disabled = locked;
@@ -563,15 +577,25 @@
     const err = document.getElementById("unlockError");
     const btn = document.getElementById("btnConfirmUnlock");
     err.textContent = "";
+    box.style.whiteSpace = "pre-line";
+    box.style.textAlign = ch.mode === "limits" ? "left" : "center";
     box.textContent = ch.prompt || "Verification required";
-    btn.disabled = ch.mode === "timer";
+    btn.disabled = ch.mode === "timer" || (ch.cooldownSecondsRemaining || 0) > 0;
+
+    if (ch.cooldownSecondsRemaining > 0) {
+      err.textContent = `Cooldown active — wait ${ch.cooldownSecondsRemaining}s.`;
+    }
 
     if (ch.mode === "timer") {
       wrap.innerHTML = "";
     } else if (ch.mode === "password") {
       wrap.innerHTML = `<input class="input" id="unlockAnswerInput" type="password" placeholder="Master password" style="width:100%;" />`;
     } else {
-      wrap.innerHTML = `<input class="input mono" id="unlockAnswerInput" type="text" autocomplete="off" placeholder="${ch.mode === "limits" ? "Exact answer (e.g. 2)" : "Type phrase exactly (paste disabled)"}" style="width:100%;" />`;
+      const reqN = ch.requiredCount || 1;
+      const ph = ch.mode === "limits"
+        ? (reqN > 1 ? `Exact answers separated by commas (e.g. 4, 12)` : "Exact answer (e.g. 2)")
+        : "Type phrase exactly (paste disabled)";
+      wrap.innerHTML = `<input class="input mono" id="unlockAnswerInput" type="text" autocomplete="off" placeholder="${ph}" style="width:100%;" />`;
       setTimeout(() => {
         const inp = document.getElementById("unlockAnswerInput");
         if (inp && ch.mode === "typing") inp.addEventListener("paste", (e) => e.preventDefault());
@@ -623,6 +647,8 @@
       render();
     }
     else if (type === "setUnlockMode") { state.unlockMode = payload.mode; render(); }
+    else if (type === "setLimitsCount") { state.hardening.limitsRequiredCount = payload.count; render(); }
+    else if (type === "setLimitsDifficulty") { state.hardening.limitsDifficulty = payload.difficulty; render(); }
     else if (type === "toggleHardening") { state.hardening[payload.key] = payload.value; render(); }
     else if (type === "toggleBrowser") { state.browsers[payload.browser] = payload.value; render(); }
     else if (type === "selectProfile") { state.activeProfileId = payload.profileId; render(); }
@@ -738,6 +764,8 @@
   });
 
   document.getElementById("unlockModeSelect").addEventListener("change", (e) => send("setUnlockMode", { mode: e.target.value }));
+  document.getElementById("limitsCountSelect").addEventListener("change", (e) => send("setLimitsCount", { count: Number(e.target.value) }));
+  document.getElementById("limitsDiffSelect").addEventListener("change", (e) => send("setLimitsDifficulty", { difficulty: e.target.value }));
   document.getElementById("chkExponentialCooldown").addEventListener("change", (e) => send("toggleHardening", { key: "exponentialCooldown", value: e.target.checked }));
   document.getElementById("btnSavePassword").addEventListener("click", () => {
     const inp = document.getElementById("newPasswordInput");
