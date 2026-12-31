@@ -253,7 +253,7 @@ public sealed class LockWorker : BackgroundService
 
                     var dto = new
                     {
-                        version = "1.0.1",
+                        version = "1.0.2",
                         language = _config.Language,
                         serviceConnected = true,
                         serviceStatus = "Running (SYSTEM)",
@@ -290,7 +290,7 @@ public sealed class LockWorker : BackgroundService
                         },
                         logs
                     };
-                    return new IpcResponse { Ok = true, JsonData = JsonSerializer.Serialize(dto, ConfigStore.JsonOpts) };
+                    return new IpcResponse { Ok = true, JsonData = JsonSerializer.Serialize(dto, ConfigStore.CompactJsonOpts) };
                 }
 
                 case "lock":
@@ -346,7 +346,7 @@ public sealed class LockWorker : BackgroundService
                         RequiredCount = mode == "limits" ? Math.Max(1, _state.ActiveChallengeCount) : 1,
                         RemainingSeconds = ComputeRemainingSeconds(_state)
                     };
-                    return new IpcResponse { Ok = true, JsonData = JsonSerializer.Serialize(payload, ConfigStore.JsonOpts) };
+                    return new IpcResponse { Ok = true, JsonData = JsonSerializer.Serialize(payload, ConfigStore.CompactJsonOpts) };
                 }
 
                 case "verify_unlock":
@@ -474,7 +474,7 @@ public sealed class LockWorker : BackgroundService
                             unlockMode = _state.UnlockMode,
                             hmacValid = _hmacValid,
                             preventUninstallWhileLocked = _config.Hardening.PreventUninstallWhileLocked
-                        }, ConfigStore.JsonOpts)
+                        }, ConfigStore.CompactJsonOpts)
                     };
 
                 default:

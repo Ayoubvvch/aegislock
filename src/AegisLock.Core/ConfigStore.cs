@@ -24,6 +24,14 @@ public static class ConfigStore
         PropertyNameCaseInsensitive = true,
     };
 
+    /// <summary>Single-line compact JSON options for line-delimited IPC frames and JSONL logs.</summary>
+    public static readonly JsonSerializerOptions CompactJsonOpts = new()
+    {
+        WriteIndented = false,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
+
     private static readonly object FileLock = new();
 
     public static void EnsureDirectories()
@@ -386,7 +394,7 @@ public static class ConfigStore
                     Type = type,
                     Message = message
                 };
-                File.AppendAllText(AuditPath, JsonSerializer.Serialize(entry, JsonOpts).Replace("\r", "").Replace("\n", " ") + "\n", Encoding.UTF8);
+                File.AppendAllText(AuditPath, JsonSerializer.Serialize(entry, CompactJsonOpts) + "\n", Encoding.UTF8);
                 // Keep audit log bounded (~4 MB max, retaining latest 2000 entries)
                 var fi = new FileInfo(AuditPath);
                 if (fi.Exists && fi.Length > 4 * 1024 * 1024)

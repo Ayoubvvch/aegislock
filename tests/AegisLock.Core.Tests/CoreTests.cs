@@ -151,4 +151,37 @@ public sealed class CoreTests
         var monAfternoon = new DateTime(2026, 1, 5, 15, 0, 0);
         Assert.Null(ScheduleEvaluator.GetActiveSchedule(schedules, monAfternoon));
     }
+
+    [Fact]
+    public void Ipc_CompactJson_HasNoNewlines_AndRoundTripsLineDelimited()
+    {
+        var req = new IpcRequest
+        {
+            Command = "update_config",
+            JsonPayload = System.Text.Json.JsonSerializer.Serialize(new { note = "line1\nline2" }, ConfigStore.JsonOpts)
+        };
+        var wireReq = System.Text.Json.JsonSerializer.Serialize(req, ConfigStore.CompactJsonOpts);
+        Assert.DoesNotContain("\n", wireReq);
+        Assert.DoesNotContain("\r", wireReq);
+
+        using var srReq = new StringReader(wireReq + "\n");
+        var decodedReq = System.Text.Json.JsonSerializer.Deserialize<IpcRequest>(srReq.ReadLine()!, ConfigStore.CompactJsonOpts);
+        Assert.NotNull(decodedReq);
+        Assert.Equal("update_config", decodedReq!.Command);
+
+        var resp = new IpcResponse
+        {
+            Ok = true,
+            Message = "ok",
+            JsonData = System.Text.Json.JsonSerializer.Serialize(new { active = false, hmacValid = true }, ConfigStore.JsonOpts)
+        };
+        var wireResp = System.Text.Json.JsonSerializer.Serialize(resp, ConfigStore.CompactJsonOpts);
+        Assert.DoesNotContain("\n", wireResp);
+        Assert.DoesNotContain("\r", wireResp);
+
+        using var srResp = new StringReader(wireResp + "\n");
+        var decodedResp = System.Text.Json.JsonSerializer.Deserialize<IpcResponse>(srResp.ReadLine()!, ConfigStore.CompactJsonOpts);
+        Assert.NotNull(decodedResp);
+        Assert.True(decodedResp!.Ok);
+    }
 }

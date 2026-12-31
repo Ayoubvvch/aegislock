@@ -74,7 +74,7 @@ public sealed class PipeServer
                 var line = await reader.ReadLineAsync(ct);
                 if (string.IsNullOrWhiteSpace(line) || line.Length > 262_144) return;
 
-                var req = JsonSerializer.Deserialize<IpcRequest>(line, ConfigStore.JsonOpts);
+                var req = JsonSerializer.Deserialize<IpcRequest>(line, ConfigStore.CompactJsonOpts);
                 bool isPrivilegedCaller = false;
                 if (req is not null)
                 {
@@ -98,7 +98,7 @@ public sealed class PipeServer
                     ? new IpcResponse { Ok = false, Message = "Malformed IPC request." }
                     : _worker.HandleCommand(req, isPrivilegedCaller);
 
-                var outBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(resp, ConfigStore.JsonOpts) + "\n");
+                var outBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(resp, ConfigStore.CompactJsonOpts) + "\n");
                 await pipe.WriteAsync(outBytes, ct);
                 await pipe.FlushAsync(ct);
             }

@@ -18,9 +18,9 @@ public static class IpcClient
             var req = new IpcRequest
             {
                 Command = command,
-                JsonPayload = payload is null ? "{}" : JsonSerializer.Serialize(payload, ConfigStore.JsonOpts)
+                JsonPayload = payload is null ? "{}" : JsonSerializer.Serialize(payload, ConfigStore.CompactJsonOpts)
             };
-            var line = JsonSerializer.Serialize(req, ConfigStore.JsonOpts) + "\n";
+            var line = JsonSerializer.Serialize(req, ConfigStore.CompactJsonOpts) + "\n";
             var bytes = Encoding.UTF8.GetBytes(line);
             await pipe.WriteAsync(bytes);
             await pipe.FlushAsync();
@@ -28,7 +28,7 @@ public static class IpcClient
             using var reader = new StreamReader(pipe, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
             var respLine = await reader.ReadLineAsync();
             if (string.IsNullOrWhiteSpace(respLine)) return null;
-            return JsonSerializer.Deserialize<IpcResponse>(respLine, ConfigStore.JsonOpts);
+            return JsonSerializer.Deserialize<IpcResponse>(respLine, ConfigStore.CompactJsonOpts);
         }
         catch
         {

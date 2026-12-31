@@ -13,7 +13,7 @@ namespace AegisLock.App;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentVersion = "1.0.1";
+    private const string CurrentVersion = "1.0.2";
     private const string ReleasesApi = "https://api.github.com/repos/Ayoubvvch/aegislock/releases/latest";
 
     [DllImport("dwmapi.dll")]

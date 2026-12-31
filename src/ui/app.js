@@ -169,7 +169,7 @@
   ];
 
   const DEFAULT_PREVIEW_STATE = {
-    version: "1.0.1",
+    version: "1.0.2",
     language: "en",
     isPreview: true,
     serviceConnected: true,
